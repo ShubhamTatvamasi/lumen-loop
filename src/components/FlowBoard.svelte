@@ -24,7 +24,9 @@
     levelId,
     compact,
     onNodeClick,
+    onNodeSelect,
     onEdgeClick,
+    onEdgeSelect,
     onPaneClick,
     onConnect,
     isValidConnection,
@@ -34,7 +36,9 @@
     levelId: number;
     compact: boolean;
     onNodeClick: (payload: { node: CircuitNode; event: MouseEvent | TouchEvent }) => void;
+    onNodeSelect: (id: string) => void;
     onEdgeClick: (payload: { edge: CircuitEdge; event: MouseEvent }) => void;
+    onEdgeSelect: (routeKey: string) => void;
     onPaneClick: () => void;
     onConnect: (connection: Connection) => void;
     isValidConnection: IsValidConnection<CircuitEdge>;
@@ -58,7 +62,7 @@
   function frameBoard(duration = 300) {
     return fitView({
       padding: compact ? 0.1 : 0.13,
-      minZoom: compact ? 0.56 : 0.3,
+      minZoom: compact ? 0.6 : 0.3,
       maxZoom: compact ? 0.95 : 1.08,
       duration,
     });
@@ -66,6 +70,28 @@
 
   function handleInit() {
     requestAnimationFrame(() => void frameBoard(0));
+  }
+
+  function handleKeyboardActivation(event: KeyboardEvent) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (!(event.target instanceof Element)) return;
+
+    const nodeElement = event.target.closest('.svelte-flow__node');
+    const nodeId = nodeElement?.getAttribute('data-id');
+    if (nodeId) {
+      event.preventDefault();
+      event.stopPropagation();
+      onNodeSelect(nodeId);
+      return;
+    }
+
+    const edgeElement = event.target.closest('.svelte-flow__edge');
+    const edgeId = edgeElement?.getAttribute('data-id');
+    if (edgeId?.startsWith('wire:')) {
+      event.preventDefault();
+      event.stopPropagation();
+      onEdgeSelect(edgeId.slice('wire:'.length));
+    }
   }
 
   $effect(() => {
@@ -76,7 +102,7 @@
   });
 </script>
 
-<div class="flow-board" class:compact>
+<div class="flow-board" class:compact onkeydowncapture={handleKeyboardActivation}>
   <SvelteFlow
     bind:nodes
     bind:edges
@@ -116,7 +142,7 @@
     {isValidConnection}
   >
     <Background variant={BackgroundVariant.Dots} gap={24} size={1.2} color="#354a43" />
-    <Controls position="bottom-left" showLock={false} fitViewOptions={{ padding: 0.12, minZoom: compact ? 0.56 : 0.3, maxZoom: 1.08 }} />
+    <Controls position="bottom-left" showLock={false} fitViewOptions={{ padding: 0.12, minZoom: compact ? 0.6 : 0.3, maxZoom: 1.08 }} />
     <MiniMap
       class="lumen-minimap"
       position="bottom-right"

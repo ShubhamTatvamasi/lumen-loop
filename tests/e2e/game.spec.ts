@@ -43,6 +43,32 @@ test('connects nodes by dragging between Svelte Flow sockets', async ({ page }) 
   await expect(page.locator('.board-power')).toHaveText(/^2\s*\/\s*3 NODES LIT$/);
 });
 
+test('supports keyboard activation for nodes and wires', async ({ page }) => {
+  await page.getByRole('group', { name: /^CORE,/ }).focus();
+  await page.keyboard.press('Enter');
+  const firstNeighbor = page.locator('.neighbor-buttons button').first();
+  await expect(firstNeighbor).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.board-power')).toHaveText(/^2\s*\/\s*3 NODES LIT$/);
+
+  await page.locator('[data-id="wire:c~r1"]').focus();
+  await page.keyboard.press('Enter');
+  const removeButton = page.getByRole('button', { name: 'Remove wire' });
+  await expect(removeButton).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.board-power')).toHaveText(/^1\s*\/\s*3 NODES LIT$/);
+
+  await page.getByRole('group', { name: /^CORE,/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(firstNeighbor).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.getByRole('group', { name: /^R1,/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(firstNeighbor).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog').getByText('Beautifully connected.')).toBeVisible();
+});
+
 test('undo and explicit wire removal recalculate power', async ({ page }) => {
   await connectFirstWire(page);
   await page.getByRole('button', { name: /Undo/ }).first().click();

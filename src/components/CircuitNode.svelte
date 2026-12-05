@@ -61,7 +61,7 @@
   />
 
   <span class="node-label">{data.label}</span>
-  {#if data.power}
+  {#if data.power || data.color}
     <span class="power-label">{colorName}</span>
   {/if}
 </div>

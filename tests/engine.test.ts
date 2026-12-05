@@ -58,6 +58,10 @@ describe('level data', () => {
     expect(edges).toHaveLength(level.routes.length);
     expect(edges.filter((edge) => edge.type === 'wire')).toHaveLength(active.length);
     expect(edges.filter((edge) => edge.type === 'route')).toHaveLength(level.routes.length - active.length);
+    for (const edge of edges) {
+      if (edge.type === 'route') expect(edge.domAttributes?.['aria-hidden']).toBe(true);
+      if (edge.type === 'wire') expect(edge.ariaLabel).toContain('Activate to remove');
+    }
   });
 });
 

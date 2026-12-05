@@ -585,6 +585,12 @@
   border-radius: 50%;
 }
 
+.neighbor-buttons small {
+  color: #9fb0a6;
+  font-size: 7px;
+  letter-spacing: 0.04em;
+}
+
 .empty-neighbors {
   margin: 5px 0 2px;
   color: #a4b4aa;

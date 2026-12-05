@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { SvelteFlowProvider, type Connection, type IsValidConnection } from '@xyflow/svelte';
   import {
     ArrowRight,
@@ -30,7 +30,6 @@
     canConnect,
     getHint,
     getStars,
-    keyForRoute,
   } from '../game/engine';
   import { levels, parFor } from '../game/levels';
   import { playSound } from '../game/sound';
@@ -138,19 +137,33 @@
     playSound('select', soundOn);
   }
 
-  function handleNodeClick({ node, event }: { node: CircuitNode; event: MouseEvent | TouchEvent }) {
-    if (event.target instanceof Element && event.target.closest('.svelte-flow__handle')) return;
+  function activateNode(id: string) {
     if (power.completed) return;
     if (!selectedId) {
-      selectNode(node.id);
+      selectNode(id);
       return;
     }
-    if (selectedId === node.id) {
+    if (selectedId === id) {
       clearSelection();
       liveText = 'Selection cleared.';
       return;
     }
-    attemptConnect(selectedId, node.id);
+    attemptConnect(selectedId, id);
+  }
+
+  function handleNodeClick({ node, event }: { node: CircuitNode; event: MouseEvent | TouchEvent }) {
+    if (event.target instanceof Element && event.target.closest('.svelte-flow__handle')) return;
+    activateNode(node.id);
+  }
+
+  async function handleNodeKeyboardSelect(id: string) {
+    const isNewSelection = selectedId === null;
+    activateNode(id);
+    if (isNewSelection && selectedId === id) {
+      await tick();
+      const firstNeighbor = document.querySelector<HTMLButtonElement>('.neighbor-buttons button');
+      firstNeighbor?.focus();
+    }
   }
 
   function attemptConnect(a: string, b: string) {
@@ -198,13 +211,23 @@
     }, 550);
   }
 
-  function handleEdgeClick({ edge }: { edge: CircuitEdge; event: MouseEvent }) {
-    if (edge.type !== 'wire' || power.completed) return;
-    selectedWireKey = edge.data.routeKey;
+  function selectWire(routeKey: string) {
+    if (power.completed) return;
+    selectedWireKey = routeKey;
     selectedId = null;
     syncBoard();
     liveText = 'Wire selected. Use Remove wire to delete it, or tap the board to cancel.';
     playSound('select', soundOn);
+  }
+
+  function handleEdgeClick({ edge }: { edge: CircuitEdge; event: MouseEvent }) {
+    if (edge.type === 'wire') selectWire(edge.data.routeKey);
+  }
+
+  async function handleWireKeyboardSelect(routeKey: string) {
+    selectWire(routeKey);
+    await tick();
+    document.querySelector<HTMLButtonElement>('.remove-wire')?.focus();
   }
 
   function removeSelectedWire() {
@@ -439,7 +462,9 @@
               levelId={level.id}
               {compact}
               onNodeClick={handleNodeClick}
+              onNodeSelect={handleNodeKeyboardSelect}
               onEdgeClick={handleEdgeClick}
+              onEdgeSelect={handleWireKeyboardSelect}
               onPaneClick={clearSelection}
               onConnect={handleConnect}
               {isValidConnection}
@@ -464,7 +489,7 @@
                   {#each validNeighbors as neighbor}
                     <button onclick={() => attemptConnect(selectedNode.id, neighbor.id)}>
                       <i style:background={neighbor.color ? COLORS[neighbor.color].hex : '#91a39f'}></i>
-                      {neighbor.label}<ArrowRight size={14} />
+                      {neighbor.label}{#if neighbor.kind === 'beacon'}<small>{neighbor.id.toUpperCase()}</small>{/if}<ArrowRight size={14} />
                     </button>
                   {/each}
                 </div>

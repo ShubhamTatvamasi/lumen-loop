@@ -14,7 +14,7 @@ A pocket-sized graph puzzle built with **Astro**, **Svelte 5**, and **Svelte Flo
 - Select a live wire, then choose **Remove wire** to edit it. Undo and reset are free.
 - Solve at par for three stars. Progress and sound preferences stay in local storage.
 
-The game supports touch, mouse, pinch/pan/zoom, keyboard shortcuts (`Ctrl/Cmd+Z`, `R`, `H`, `Esc`), reduced motion, and semantic neighbor buttons as an alternative to spatial dragging.
+The game supports touch, mouse, pinch/pan/zoom, keyboard shortcuts (`Enter`/`Space` to activate nodes and wires, `Ctrl/Cmd+Z`, `R`, `H`, `Esc`), reduced motion, and semantic neighbor buttons as an alternative to spatial dragging. Decorative routes are hidden from assistive technology, and beacon colors are always written as well as shown.
 
 ## Stack
 

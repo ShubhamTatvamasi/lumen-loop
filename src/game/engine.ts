@@ -171,8 +171,8 @@ export function buildNodes(
     id: node.id,
     type: 'circuit' as const,
     position: {
-      x: compact ? 35 + node.x * 0.62 : node.x,
-      y: compact ? 45 + node.y * 0.72 : node.y,
+      x: compact ? 35 + node.x * 0.5 : node.x,
+      y: compact ? 45 + node.y * 0.66 : node.y,
     },
     data: {
       kind: node.kind,
@@ -188,7 +188,7 @@ export function buildNodes(
     draggable: false,
     selectable: true,
     focusable: true,
-    ariaLabel: `${defaultLabel(node)}, ${state.powers[node.id] ? `${state.powers[node.id]} powered` : 'unpowered'}, ${state.degrees[node.id]} of ${maxDegree(node.kind)} sockets used`,
+    ariaLabel: `${defaultLabel(node)}, ${state.powers[node.id] ? `${state.powers[node.id]} powered` : node.color ? `${node.color}, unpowered` : 'unpowered'}, ${state.degrees[node.id]} of ${maxDegree(node.kind)} sockets used`,
   }));
   return { nodes, state };
 }
@@ -237,7 +237,8 @@ export function buildEdges(
       focusable: false,
       interactionWidth: 0,
       zIndex: 0,
-      ariaLabel: `Available route from ${a} to ${b}`,
+      ariaRole: 'presentation',
+      domAttributes: { 'aria-hidden': true },
     };
   });
 }
