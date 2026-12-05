@@ -1,0 +1,34 @@
+---
+import Game from '../components/Game.svelte';
+import '../styles/global.css';
+
+const base = import.meta.env.BASE_URL;
+const canonical = new URL(base, Astro.site);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f3f1e9" />
+    <meta name="description" content="Lumen Loop is a pocket-sized puzzle about routing light, matching colors, and restoring constellations. Play eight handcrafted circuits on any device." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Lumen Loop — A game of bright connections" />
+    <meta property="og:description" content="Small circuits. Bright ideas. A touch-friendly graph puzzle with eight handcrafted levels." />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary" />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <link rel="manifest" href={`${base}manifest.webmanifest`} />
+    <title>Lumen Loop — A game of bright connections</title>
+  </head>
+  <body>
+    <Game client:only="svelte">
+      <div class="loading-shell" slot="fallback">
+        <div class="loading-card"><span class="loading-orb"></span><span>Gathering starlight</span></div>
+      </div>
+    </Game>
+    <noscript><div class="loading-shell"><p class="noscript">Lumen Loop needs JavaScript to connect its circuits. Enable JavaScript and reload to play.</p></div></noscript>
+  </body>
+</html>

@@ -1,0 +1,105 @@
+@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/space-grotesk';
+
+:root {
+  font-family: 'Manrope Variable', sans-serif;
+  color: #18231f;
+  background: #f3f1e9;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --paper: #f3f1e9;
+  --ink: #18231f;
+  --muted: #6c7670;
+  --line: #d8d9cf;
+  --lime: #b9f878;
+  --forest: #13221f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  overscroll-behavior: none;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font: inherit;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #74a32f;
+  outline-offset: 3px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+::selection {
+  color: #13221f;
+  background: #b9f878;
+}
+
+.loading-shell {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: #f3f1e9;
+  color: #18231f;
+}
+
+.loading-card {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  font: 700 12px/1 'Manrope Variable', sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.loading-orb {
+  width: 52px;
+  height: 52px;
+  border: 2px solid #c8cec3;
+  border-top-color: #74a32f;
+  border-radius: 50%;
+  animation: loading-spin 0.9s linear infinite;
+}
+
+.noscript {
+  max-width: 500px;
+  padding: 24px;
+  line-height: 1.7;
+  text-align: center;
+}
+
+@keyframes loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

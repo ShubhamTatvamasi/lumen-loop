@@ -1,0 +1,17 @@
+{
+  "name": "Lumen Loop",
+  "short_name": "Lumen",
+  "description": "A pocket-sized game of bright connections.",
+  "start_url": "/lumen-loop/",
+  "display": "standalone",
+  "background_color": "#f3f1e9",
+  "theme_color": "#f3f1e9",
+  "icons": [
+    {
+      "src": "/lumen-loop/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

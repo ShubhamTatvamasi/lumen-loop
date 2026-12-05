@@ -1,0 +1,38 @@
+{
+  "name": "lumen-loop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A pocket-sized graph puzzle built with Astro, Svelte, and Svelte Flow.",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro check && astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@astrojs/svelte": "^9.1.6",
+    "@fontsource-variable/manrope": "^5.2.8",
+    "@fontsource-variable/space-grotesk": "^5.2.9",
+    "@lucide/svelte": "^1.88.0",
+    "@xyflow/svelte": "^2.0.3",
+    "astro": "^7.4.14",
+    "svelte": "^5.60.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@playwright/test": "^1.65.2",
+    "@sveltejs/vite-plugin-svelte": "^6.2.4",
+    "@types/node": "^24.10.1",
+    "svelte-check": "^4.3.4",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
