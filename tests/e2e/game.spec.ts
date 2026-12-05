@@ -34,6 +34,15 @@ test('completes the tutorial and unlocks the next circuit', async ({ page }, tes
   expect(errors).toEqual([]);
 });
 
+test('connects nodes by dragging between Svelte Flow sockets', async ({ page }) => {
+  const core = page.getByRole('group', { name: /^CORE,/ });
+  const relay = page.getByRole('group', { name: /^R1,/ });
+  await core.locator('.svelte-flow__handle.source').dragTo(
+    relay.locator('.svelte-flow__handle.target'),
+  );
+  await expect(page.locator('.board-power')).toHaveText(/^2\s*\/\s*3 NODES LIT$/);
+});
+
 test('undo and explicit wire removal recalculate power', async ({ page }) => {
   await connectFirstWire(page);
   await page.getByRole('button', { name: /Undo/ }).first().click();
