@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import {
     Background,
     BackgroundVariant,
@@ -16,31 +17,39 @@
   import WireEdge from './WireEdge.svelte';
   import RouteEdge from './RouteEdge.svelte';
   import { colorHex } from '../game/colors';
-  import type { CircuitEdge, CircuitNode } from '../game/types';
+  import type { CircuitEdge, CircuitNode, WireEdge as WireEdgeType } from '../game/types';
 
   let {
     nodes = $bindable(),
     edges = $bindable(),
     levelId,
     compact,
+    shortCompact,
     onNodeClick,
     onNodeSelect,
     onEdgeClick,
     onEdgeSelect,
     onPaneClick,
     onConnect,
+    onReconnectStart,
+    onReconnect,
+    onReconnectEnd,
     isValidConnection,
   }: {
     nodes: CircuitNode[];
     edges: CircuitEdge[];
     levelId: number;
     compact: boolean;
+    shortCompact: boolean;
     onNodeClick: (payload: { node: CircuitNode; event: MouseEvent | TouchEvent }) => void;
     onNodeSelect: (id: string) => void;
     onEdgeClick: (payload: { edge: CircuitEdge; event: MouseEvent }) => void;
     onEdgeSelect: (routeKey: string) => void;
     onPaneClick: () => void;
     onConnect: (connection: Connection) => void;
+    onReconnectStart: (edge: WireEdgeType) => void;
+    onReconnect: (oldEdge: WireEdgeType, newConnection: Connection) => void;
+    onReconnectEnd: () => void;
     isValidConnection: IsValidConnection<CircuitEdge>;
   } = $props();
 
@@ -49,8 +58,11 @@
   const nodeOrigin: [number, number] = [0.5, 0.5];
   const proOptions = { hideAttribution: true };
   const { fitView } = useSvelteFlow();
+  let reducedMotion = $state(false);
+  const nodeInstructions = 'Press enter or space to select this node. Then use the neighbor buttons to make a connection.';
   const ariaLabelConfig = {
-    'node.a11yDescription.default': 'Press enter to select this node. Then choose a neighbor using the connection buttons outside the board.',
+    'node.a11yDescription.default': nodeInstructions,
+    'node.a11yDescription.keyboardDisabled': nodeInstructions,
     'edge.a11yDescription.default': 'Press enter to select this wire. Use the Remove wire button outside the board to remove it.',
   };
 
@@ -61,10 +73,10 @@
 
   function frameBoard(duration = 300) {
     return fitView({
-      padding: compact ? 0.1 : 0.13,
+      padding: shortCompact ? 0.06 : compact ? 0.1 : 0.13,
       minZoom: compact ? 0.6 : 0.3,
       maxZoom: compact ? 0.95 : 1.08,
-      duration,
+      duration: reducedMotion ? 0 : duration,
     });
   }
 
@@ -94,9 +106,26 @@
     }
   }
 
+  function handleReconnectStart(_event: MouseEvent | TouchEvent, edge: CircuitEdge) {
+    if (edge.type === 'wire') onReconnectStart(edge);
+  }
+
+  function handleReconnect(oldEdge: CircuitEdge, newConnection: Connection) {
+    if (oldEdge.type === 'wire') onReconnect(oldEdge, newConnection);
+  }
+
+  onMount(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => reducedMotion = media.matches;
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  });
+
   $effect(() => {
     levelId;
     compact;
+    shortCompact;
     const frame = requestAnimationFrame(() => void frameBoard(250));
     return () => cancelAnimationFrame(frame);
   });
@@ -129,9 +158,9 @@
     zoomOnScroll={!compact}
     zoomOnPinch={true}
     zoomOnDoubleClick={false}
-    deleteKey={null}
-    selectionKey={null}
-    multiSelectionKey={null}
+    deleteKey={[]}
+    selectionKey={[]}
+    multiSelectionKey={[]}
     preventScrolling={true}
     attributionPosition="bottom-right"
     oninit={handleInit}
@@ -139,10 +168,13 @@
     onedgeclick={onEdgeClick}
     onpaneclick={onPaneClick}
     onconnect={onConnect}
+    onreconnectstart={handleReconnectStart}
+    onreconnect={handleReconnect}
+    onreconnectend={onReconnectEnd}
     {isValidConnection}
   >
     <Background variant={BackgroundVariant.Dots} gap={24} size={1.2} color="#354a43" />
-    <Controls position="bottom-left" showLock={false} fitViewOptions={{ padding: 0.12, minZoom: compact ? 0.6 : 0.3, maxZoom: 1.08 }} />
+    <Controls position="bottom-left" showLock={false} fitViewOptions={{ padding: shortCompact ? 0.06 : 0.12, minZoom: compact ? 0.6 : 0.3, maxZoom: 1.08, duration: reducedMotion ? 0 : 250 }} />
     <MiniMap
       class="lumen-minimap"
       position="bottom-right"

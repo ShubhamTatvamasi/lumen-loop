@@ -1013,7 +1013,7 @@
   .page-footer { height: 28px; flex-basis: 28px; }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 500px) and (max-width: 950px) {
   .game-shell {
     padding: 0 12px;
   }
@@ -1166,6 +1166,69 @@
   .atlas-eyebrow { line-height: 1.4; }
   .current-dot { display: none; }
   .win-dialog .dialog-inner { padding: 32px 24px; }
+}
+
+@media (max-height: 500px) and (max-width: 950px) {
+  .topbar {
+    height: 44px;
+    flex-basis: 44px;
+  }
+
+  .brand-mark { width: 28px; height: 28px; }
+  .brand-type { font-size: 15px; }
+  .icon-button { width: 34px; height: 34px; }
+
+  .play-column {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 58px;
+    grid-template-rows: 32px minmax(0, 1fr);
+    gap: 0 8px;
+    padding-top: 6px;
+  }
+
+  .mobile-level-heading {
+    grid-column: 1 / -1;
+    height: 32px;
+    min-height: 32px;
+    align-items: center;
+  }
+
+  .mobile-level-heading span { display: none; }
+  .mobile-level-heading h1 { margin: 0; font-size: 18px; }
+  .mobile-level-heading > strong { padding: 0; font-size: 14px; }
+
+  .board-card {
+    grid-column: 1;
+    grid-row: 2;
+    grid-template-rows: minmax(0, 1fr);
+    border-radius: 14px;
+  }
+
+  .board-topline { display: none; }
+
+  .mobile-controls {
+    grid-column: 2;
+    grid-row: 2;
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 0 0 env(safe-area-inset-bottom);
+  }
+
+  .mobile-controls button {
+    min-height: 0;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 8px;
+  }
+
+  .mobile-hint-card {
+    left: 0;
+    right: 66px;
+    bottom: 6px;
+  }
+
+  .viewport-tip { display: none; }
 }
 
 @media (max-width: 370px) {

@@ -30,6 +30,7 @@
     canConnect,
     getHint,
     getStars,
+    routeFromKey,
   } from '../game/engine';
   import { levels, parFor } from '../game/levels';
   import { playSound } from '../game/sound';
@@ -39,10 +40,11 @@
     loadProgress,
     loadSound,
     markIntroSeen,
+    PROGRESS_KEY,
     saveProgress,
     saveSound,
   } from '../game/storage';
-  import type { CircuitEdge, CircuitNode, Progress } from '../game/types';
+  import type { CircuitEdge, CircuitNode, Progress, WireEdge as WireEdgeType } from '../game/types';
   import '../styles/game.css';
 
   const firstBoard = buildNodes(levels[0], [], null);
@@ -52,12 +54,17 @@
   let power = $state(firstBoard.state);
   let currentIndex = $state(0);
   let activeKeys = $state<string[]>([]);
+  let moves = $state(0);
   let history = $state<string[][]>([]);
   let selectedId = $state<string | null>(null);
   let selectedWireKey = $state<string | null>(null);
+  let reconnectingKey = $state<string | null>(null);
   let hintedKey = $state<string | null>(null);
   let hintVisible = $state(false);
   let compact = $state(false);
+  let shortCompact = $state(false);
+  let keyboardMode = $state(false);
+  let pendingFocusId = $state<string | null>(null);
   let progress = $state<Progress>(defaultProgress());
   let soundOn = $state(true);
   let liveText = $state('Lumen Loop is ready. Select a core to begin.');
@@ -77,7 +84,7 @@
   let level = $derived(levels[currentIndex]);
   let par = $derived(parFor(level));
   let selectedNode = $derived(level.nodes.find((node) => node.id === selectedId) ?? null);
-  let completionStars = $derived(getStars(activeKeys.length, par));
+  let completionStars = $derived(getStars(moves, par));
   let totalStars = $derived(Object.values(progress.stars).reduce((sum, stars) => sum + stars, 0));
   let isFinal = $derived(currentIndex === levels.length - 1);
   let validNeighbors = $derived.by(() => {
@@ -93,10 +100,20 @@
   const pad = (value: number) => String(value).padStart(2, '0');
 
   function syncBoard() {
-    const board = buildNodes(level, activeKeys, selectedId, compact);
+    const board = buildNodes(level, activeKeys, selectedId, compact, shortCompact);
     nodes = board.nodes;
     power = board.state;
     edges = buildEdges(level, activeKeys, power, hintedKey, selectedWireKey);
+  }
+
+  async function restoreBoardFocus() {
+    if (!keyboardMode) return;
+    const id = pendingFocusId ?? level.nodes[0]?.id;
+    pendingFocusId = null;
+    await tick();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    if (id) document.querySelector<HTMLElement>(`[data-id="${id}"]`)?.focus();
   }
 
   function showToast(message: string, tone: 'info' | 'error' | 'success' = 'info') {
@@ -157,6 +174,7 @@
   }
 
   async function handleNodeKeyboardSelect(id: string) {
+    keyboardMode = true;
     const isNewSelection = selectedId === null;
     activateNode(id);
     if (isNewSelection && selectedId === id) {
@@ -174,6 +192,7 @@
       playSound('error', soundOn);
       return;
     }
+    if (keyboardMode) pendingFocusId = b;
     commit([...activeKeys, result.key], 'connect');
   }
 
@@ -181,6 +200,7 @@
     if (power.completed) return;
     history = [...history, [...activeKeys]];
     activeKeys = next;
+    if (sound === 'connect') moves += 1;
     selectedId = null;
     selectedWireKey = null;
     hintedKey = null;
@@ -188,10 +208,11 @@
     playSound(sound, soundOn);
     liveText = `${power.poweredCount} of ${level.nodes.length} nodes powered. ${activeKeys.length} wires placed.`;
     if (power.completed) handleComplete();
+    void restoreBoardFocus();
   }
 
   function handleComplete() {
-    const stars = getStars(activeKeys.length, par);
+    const stars = getStars(moves, par);
     const id = String(level.id);
     const previousBest = progress.best[id];
     progress = {
@@ -199,12 +220,12 @@
       unlocked: Math.min(levels.length, Math.max(progress.unlocked, level.id + 1)),
       lastLevel: Math.min(levels.length, level.id + 1),
       stars: { ...progress.stars, [id]: Math.max(progress.stars[id] ?? 0, stars) },
-      best: { ...progress.best, [id]: previousBest ? Math.min(previousBest, activeKeys.length) : activeKeys.length },
+      best: { ...progress.best, [id]: previousBest ? Math.min(previousBest, moves) : moves },
     };
-    saveProgress(progress);
+    progress = saveProgress(progress, levels.length);
     hintVisible = false;
     playSound('win', soundOn);
-    liveText = `Circuit complete with ${stars} stars in ${activeKeys.length} wires.`;
+    liveText = `Circuit complete with ${stars} stars in ${moves} moves.`;
     clearTimeout(winTimer);
     winTimer = setTimeout(() => {
       if (!winDialog.open) winDialog.showModal();
@@ -225,6 +246,7 @@
   }
 
   async function handleWireKeyboardSelect(routeKey: string) {
+    keyboardMode = true;
     selectWire(routeKey);
     await tick();
     document.querySelector<HTMLButtonElement>('.remove-wire')?.focus();
@@ -232,6 +254,7 @@
 
   function removeSelectedWire() {
     if (!selectedWireKey) return;
+    if (keyboardMode) pendingFocusId = routeFromKey(selectedWireKey)[0];
     commit(activeKeys.filter((key) => key !== selectedWireKey), 'remove');
     showToast('Wire removed. The current has been recalculated.');
   }
@@ -239,6 +262,7 @@
   function undo() {
     const previous = history.at(-1);
     if (!previous) return;
+    if (keyboardMode) pendingFocusId = selectedId ?? level.nodes[0]?.id ?? null;
     clearTimeout(winTimer);
     if (winDialog.open) winDialog.close();
     history = history.slice(0, -1);
@@ -249,32 +273,37 @@
     syncBoard();
     playSound('remove', soundOn);
     showToast('One step back.');
+    void restoreBoardFocus();
   }
 
   function resetBoard() {
-    if (!activeKeys.length) return;
+    if (!activeKeys.length && !moves) return;
     clearTimeout(winTimer);
     if (winDialog.open) winDialog.close();
-    history = [...history, [...activeKeys]];
+    history = [];
     activeKeys = [];
+    moves = 0;
     selectedId = null;
     selectedWireKey = null;
     hintedKey = null;
     syncBoard();
     playSound('remove', soundOn);
-    showToast('Board cleared. A fresh start.');
+    showToast('Fresh attempt. Board and move counter cleared.');
+    void restoreBoardFocus();
   }
 
   function replay() {
     clearTimeout(winTimer);
     winDialog.close();
     activeKeys = [];
+    moves = 0;
     history = [];
     selectedId = null;
     selectedWireKey = null;
     hintedKey = null;
     hintVisible = false;
     syncBoard();
+    void restoreBoardFocus();
   }
 
   function selectLevel(index: number) {
@@ -284,15 +313,17 @@
     if (winDialog.open) winDialog.close();
     currentIndex = index;
     activeKeys = [];
+    moves = 0;
     history = [];
     selectedId = null;
     selectedWireKey = null;
     hintedKey = null;
     hintVisible = false;
     progress = { ...progress, lastLevel: index + 1 };
-    saveProgress(progress);
+    progress = saveProgress(progress, levels.length);
     syncBoard();
     showToast(`Circuit ${pad(level.id)} · ${level.name}`);
+    void restoreBoardFocus();
   }
 
   function nextLevel() {
@@ -322,26 +353,71 @@
     showToast(soundOn ? 'Sound on.' : 'Sound off.');
   }
 
-  const isValidConnection: IsValidConnection<CircuitEdge> = (connection) =>
-    canConnect(level, activeKeys, connection.source, connection.target).ok;
+  const isValidConnection: IsValidConnection<CircuitEdge> = (connection) => {
+    const availableKeys = reconnectingKey
+      ? activeKeys.filter((key) => key !== reconnectingKey)
+      : activeKeys;
+    return canConnect(level, availableKeys, connection.source, connection.target).ok;
+  };
 
   function handleConnect(connection: Connection) {
     attemptConnect(connection.source, connection.target);
   }
 
+  function handleReconnectStart(edge: WireEdgeType) {
+    reconnectingKey = edge.data.routeKey;
+  }
+
+  function handleReconnect(oldEdge: WireEdgeType, connection: Connection) {
+    const oldKey = oldEdge.data.routeKey;
+    const remainingKeys = activeKeys.filter((key) => key !== oldKey);
+    const result = canConnect(level, remainingKeys, connection.source, connection.target);
+    reconnectingKey = null;
+
+    if (!result.ok) {
+      syncBoard();
+      showToast(result.reason, 'error');
+      playSound('error', soundOn);
+      return;
+    }
+    if (result.key === oldKey) {
+      selectedWireKey = oldKey;
+      syncBoard();
+      return;
+    }
+
+    commit([...remainingKeys, result.key], 'connect');
+    showToast('Wire reconnected.');
+  }
+
+  function handleReconnectEnd() {
+    reconnectingKey = null;
+    syncBoard();
+  }
+
   onMount(() => {
-    const media = window.matchMedia('(max-width: 700px)');
+    const media = window.matchMedia('(max-width: 700px), (max-height: 500px) and (max-width: 950px)');
+    const shortMedia = window.matchMedia('(max-height: 500px) and (max-width: 950px)');
     compact = media.matches;
+    shortCompact = shortMedia.matches;
     progress = loadProgress(levels.length);
     soundOn = loadSound();
     currentIndex = progress.lastLevel - 1;
     syncBoard();
 
-    const handleMedia = (event: MediaQueryListEvent) => {
-      compact = event.matches;
+    const handleMedia = () => {
+      compact = media.matches;
+      shortCompact = shortMedia.matches;
       syncBoard();
     };
+    const handlePointer = () => {
+      keyboardMode = false;
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === PROGRESS_KEY) progress = loadProgress(levels.length);
+    };
     const handleKeyboard = (event: KeyboardEvent) => {
+      if (['Tab', 'Enter', ' '].includes(event.key)) keyboardMode = true;
       if (document.querySelector('dialog[open]')) return;
       const target = event.target as HTMLElement | null;
       if (target?.matches('input, textarea, select, [contenteditable="true"]')) return;
@@ -358,12 +434,18 @@
     };
 
     media.addEventListener('change', handleMedia);
+    shortMedia.addEventListener('change', handleMedia);
     window.addEventListener('keydown', handleKeyboard);
+    window.addEventListener('pointerdown', handlePointer);
+    window.addEventListener('storage', handleStorage);
     if (!hasSeenIntro()) introTimer = setTimeout(openHelp, 700);
 
     return () => {
       media.removeEventListener('change', handleMedia);
+      shortMedia.removeEventListener('change', handleMedia);
       window.removeEventListener('keydown', handleKeyboard);
+      window.removeEventListener('pointerdown', handlePointer);
+      window.removeEventListener('storage', handleStorage);
       clearTimeout(toastTimer);
       clearTimeout(winTimer);
       clearTimeout(introTimer);
@@ -419,8 +501,8 @@
       </div>
 
       <div class="level-stats">
-        <div><span class="stat-label">WIRES</span><strong>{activeKeys.length}<small> / {par} par</small></strong></div>
-        <div><span class="stat-label">BEST</span><strong>{progress.best[String(level.id)] ?? '—'}<small>{progress.best[String(level.id)] ? ' wires' : ''}</small></strong></div>
+        <div><span class="stat-label">MOVES</span><strong>{moves}<small> / {par} par</small></strong></div>
+        <div><span class="stat-label">BEST</span><strong>{progress.best[String(level.id)] ?? '—'}<small>{progress.best[String(level.id)] ? ' moves' : ''}</small></strong></div>
       </div>
 
       {#if hintVisible}
@@ -436,16 +518,16 @@
       <div class="side-spacer"></div>
       <div class="side-controls">
         <button class="secondary-button" onclick={undo} disabled={!history.length}><Undo2 size={17} /> Undo <kbd>⌘Z</kbd></button>
-        <button class="secondary-button" onclick={resetBoard} disabled={!activeKeys.length}><RotateCcw size={16} /> Reset <kbd>R</kbd></button>
+        <button class="secondary-button" onclick={resetBoard} disabled={!activeKeys.length && !moves}><RotateCcw size={16} /> Reset <kbd>R</kbd></button>
         <button class="hint-button" onclick={requestHint}><Lightbulb size={17} /> Give me a hint</button>
       </div>
-      <p class="par-note"><Star size={12} /> Solve at par for three stars. No timers, no pressure.</p>
+      <p class="par-note"><Star size={12} /> New wires count as moves. Undo any time; reset for a fresh attempt.</p>
     </aside>
 
     <section class="play-column" aria-label="Circuit puzzle">
       <div class="mobile-level-heading">
         <div><span>CIRCUIT {pad(level.id)} · {level.eyebrow}</span><h1>{level.name}</h1></div>
-        <strong>{activeKeys.length}<small> / {par} wires</small></strong>
+        <strong>{moves}<small> / {par} moves</small></strong>
       </div>
 
       <div class="board-card">
@@ -461,12 +543,16 @@
               bind:edges
               levelId={level.id}
               {compact}
+              {shortCompact}
               onNodeClick={handleNodeClick}
               onNodeSelect={handleNodeKeyboardSelect}
               onEdgeClick={handleEdgeClick}
               onEdgeSelect={handleWireKeyboardSelect}
               onPaneClick={clearSelection}
               onConnect={handleConnect}
+              onReconnectStart={handleReconnectStart}
+              onReconnect={handleReconnect}
+              onReconnectEnd={handleReconnectEnd}
               {isValidConnection}
             />
           </SvelteFlowProvider>
@@ -497,9 +583,9 @@
                 <p class="empty-neighbors">No valid free neighbors. Choose another node or undo a wire.</p>
               {/if}
             </div>
-          {:else if selectedWireKey && !power.completed}
+          {:else if selectedWireKey && !power.completed && !reconnectingKey}
             <div class="selection-tray wire-tray">
-              <span><Cable size={17} /> Wire selected</span>
+              <span><Cable size={17} /> Drag an endpoint to reconnect</span>
               <button class="remove-wire" onclick={removeSelectedWire}><Trash2 size={15} /> Remove wire</button>
               <button class="tray-cancel" onclick={clearSelection} aria-label="Cancel wire selection"><X size={16} /></button>
             </div>
@@ -514,7 +600,7 @@
 
       <div class="mobile-controls" aria-label="Puzzle controls">
         <button onclick={undo} disabled={!history.length}><Undo2 size={18} /><span>Undo</span></button>
-        <button onclick={resetBoard} disabled={!activeKeys.length}><RotateCcw size={17} /><span>Reset</span></button>
+        <button onclick={resetBoard} disabled={!activeKeys.length && !moves}><RotateCcw size={17} /><span>Reset</span></button>
         <button class="mobile-hint" onclick={requestHint}><Lightbulb size={18} /><span>Hint</span></button>
         <button onclick={openAtlas}><MapIcon size={18} /><span>Atlas</span></button>
       </div>
@@ -533,11 +619,11 @@
 
 <div class="sr-only" aria-live="polite">{liveText}</div>
 
-<dialog bind:this={helpDialog} class="game-dialog help-dialog" onclose={markIntroSeen} onclick={(event) => event.target === event.currentTarget && closeHelp()}>
+<dialog bind:this={helpDialog} class="game-dialog help-dialog" aria-labelledby="help-title" onclose={markIntroSeen} onclick={(event) => event.target === event.currentTarget && closeHelp()}>
   <div class="dialog-inner">
     <button class="dialog-close" onclick={closeHelp} aria-label="Close instructions"><X size={20} /></button>
     <span class="dialog-kicker"><Sparkles size={15} /> A QUICK FIELD GUIDE</span>
-    <h2>Make a little light.</h2>
+    <h2 id="help-title">Make a little light.</h2>
     <p class="dialog-intro">Restore each constellation by carrying color from every core to its matching beacons.</p>
 
     <ol class="how-list">
@@ -553,15 +639,15 @@
     </div>
 
     <button class="primary-button" onclick={closeHelp}><Play size={17} fill="currentColor" /> Let's glow <ArrowRight size={17} /></button>
-    <p class="dialog-footnote">Tip: tap a live wire to remove it. Undo and reset are always free.</p>
+    <p class="dialog-footnote">Tip: select a live wire to remove it, or drag either endpoint to reconnect it.</p>
   </div>
 </dialog>
 
-<dialog bind:this={atlasDialog} class="game-dialog atlas-dialog" onclick={(event) => event.target === event.currentTarget && atlasDialog.close()}>
+<dialog bind:this={atlasDialog} class="game-dialog atlas-dialog" aria-labelledby="atlas-title" onclick={(event) => event.target === event.currentTarget && atlasDialog.close()}>
   <div class="dialog-inner">
     <button class="dialog-close" onclick={() => atlasDialog.close()} aria-label="Close level atlas"><X size={20} /></button>
     <span class="dialog-kicker"><MapIcon size={15} /> YOUR CONSTELLATION</span>
-    <h2>Circuit atlas</h2>
+    <h2 id="atlas-title">Circuit atlas</h2>
     <div class="atlas-progress"><span>{Object.keys(progress.stars).length} of {levels.length} restored</span><strong><Star size={15} fill="currentColor" /> {totalStars} / {levels.length * 3}</strong></div>
 
     <div class="atlas-grid">
@@ -594,11 +680,11 @@
   </div>
 </dialog>
 
-<dialog bind:this={winDialog} class="game-dialog win-dialog" onclick={(event) => event.target === event.currentTarget && winDialog.close()}>
+<dialog bind:this={winDialog} class="game-dialog win-dialog" aria-labelledby="win-title" onclick={(event) => event.target === event.currentTarget && winDialog.close()}>
   <div class="dialog-inner">
     <div class="win-orbit" aria-hidden="true"><span></span><Zap size={34} fill="currentColor" /></div>
     <span class="dialog-kicker">CONSTELLATION RESTORED</span>
-    <h2>{isFinal ? 'You lit them all.' : 'Beautifully connected.'}</h2>
+    <h2 id="win-title">{isFinal ? 'You lit them all.' : 'Beautifully connected.'}</h2>
     <p class="dialog-intro">{isFinal ? 'Every circuit in the atlas is glowing. The night is yours again.' : `${level.name} is glowing again. Clean lines, bright ideas.`}</p>
 
     <div class="win-stars" aria-label={`${completionStars} stars earned`}>
@@ -606,7 +692,7 @@
         <Star size={35} fill={star < completionStars ? 'currentColor' : 'none'} class={star < completionStars ? 'earned' : ''} />
       {/each}
     </div>
-    <div class="win-stats"><span><strong>{activeKeys.length}</strong> wires used</span><i></i><span><strong>{par}</strong> par</span><i></i><span><strong>{progress.best[String(level.id)]}</strong> best</span></div>
+    <div class="win-stats"><span><strong>{moves}</strong> moves</span><i></i><span><strong>{par}</strong> par</span><i></i><span><strong>{progress.best[String(level.id)]}</strong> best</span></div>
 
     <div class="win-actions">
       <button class="secondary-button" onclick={replay}><RotateCcw size={16} /> Replay</button>

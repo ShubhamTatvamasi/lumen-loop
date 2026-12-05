@@ -165,14 +165,15 @@ export function buildNodes(
   activeKeys: string[],
   selectedId: string | null,
   compact = false,
+  shortCompact = false,
 ): { nodes: CircuitNode[]; state: PowerState } {
   const state = getPowerState(level, activeKeys);
   const nodes = level.nodes.map((node) => ({
     id: node.id,
     type: 'circuit' as const,
     position: {
-      x: compact ? 35 + node.x * 0.5 : node.x,
-      y: compact ? 45 + node.y * 0.66 : node.y,
+      x: compact ? 35 + node.x * (shortCompact ? 0.68 : 0.5) : node.x,
+      y: compact ? 45 + node.y * (shortCompact ? 0.42 : 0.66) : node.y,
     },
     data: {
       kind: node.kind,

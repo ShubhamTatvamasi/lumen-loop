@@ -11,10 +11,11 @@ A pocket-sized graph puzzle built with **Astro**, **Svelte 5**, and **Svelte Flo
 - Different colors cannot share a circuit, and wires cannot form closed loops.
 - Cores and beacons have one socket, relays have two, and splitters have three.
 - Every node must be powered to finish a circuit.
-- Select a live wire, then choose **Remove wire** to edit it. Undo and reset are free.
-- Solve at par for three stars. Progress and sound preferences stay in local storage.
+- Select a live wire, then choose **Remove wire**, or drag either visible endpoint to another socket to reconnect it. Reconnections use the same rules and are undoable.
+- Every new wire placement counts as one move. Solve at par for three stars; detours can earn two or one. Undo preserves your move count, while reset starts a fresh attempt.
+- Progress and sound preferences stay in local storage. Unlocks, stars, and best scores merge safely across multiple tabs.
 
-The game supports touch, mouse, pinch/pan/zoom, keyboard shortcuts (`Enter`/`Space` to activate nodes and wires, `Ctrl/Cmd+Z`, `R`, `H`, `Esc`), reduced motion, and semantic neighbor buttons as an alternative to spatial dragging. Decorative routes are hidden from assistive technology, and beacon colors are always written as well as shown.
+The game supports touch, mouse, portrait and short-landscape layouts, pinch/pan/zoom, keyboard shortcuts (`Enter`/`Space` to activate nodes and wires, `Ctrl/Cmd+Z`, `R`, `H`, `Esc`), reduced motion, and semantic neighbor buttons as an alternative to spatial dragging. Decorative routes are hidden from assistive technology, and beacon colors are always written as well as shown.
 
 ## Stack
 
@@ -55,20 +56,20 @@ src/
     Game.svelte         # Progression, history, dialogs, scoring, accessible controls
     FlowBoard.svelte    # Svelte Flow viewport and interaction adapter
     CircuitNode.svelte  # Core, relay, splitter, and beacon renderer
-    WireEdge.svelte     # Live colored current
+    WireEdge.svelte     # Live current and draggable reconnection anchors
     RouteEdge.svelte    # Candidate route and hint renderer
   game/
     engine.ts           # Pure graph rules, propagation, hints, scoring, view models
     levels.ts           # Eight puzzles and solver-verified solutions
     colors.ts           # Shared visual color tokens
     sound.ts            # Optional Web Audio feedback
-    storage.ts          # Defensive local-storage persistence
+    storage.ts          # Validated, multi-tab-safe local-storage persistence
     types.ts            # Level and Svelte Flow data contracts
   pages/index.astro     # Metadata and static page shell
   styles/               # Responsive game UI and global styles
 tests/
   engine.test.ts        # Unit tests and solution replay for every level
-  e2e/game.spec.ts      # Desktop and mobile gameplay checks
+  e2e/game.spec.ts      # Desktop, portrait-phone, and landscape-phone checks
 ```
 
 The authoritative game state is a small array of canonical undirected route keys. Candidate ghost edges and active wires are derived separately for Svelte Flow, so ghost routes never affect degree counts or connectivity. Both pointer and tap connections call the same transactional validator before state changes.
@@ -82,7 +83,7 @@ site: 'https://shubhamtatvamasi.com'
 base: '/lumen-loop'
 ```
 
-Every push to `main` runs unit tests, type checks, a production build, and desktop/mobile browser tests before deploying `dist/` to GitHub Pages. Pull requests run the same verification without deploying.
+Every push to `main` runs unit tests, type checks, a production build, and desktop/mobile browser tests before deploying `dist/` to GitHub Pages. Pull requests run the same verification without deploying. Manual dispatches and artifacts can only deploy from `main`.
 
 One-time GitHub setup:
 
@@ -105,6 +106,7 @@ The implementation follows the current official guidance for:
 - [Custom nodes](https://svelteflow.dev/learn/customization/custom-nodes) and [handles](https://svelteflow.dev/learn/customization/handles)
 - [Custom edges](https://svelteflow.dev/learn/customization/custom-edges)
 - [Connection validation and click-connect](https://svelteflow.dev/api-reference/svelte-flow)
+- [Edge reconnection anchors](https://svelteflow.dev/api-reference/components/edge-reconnect-anchor)
 - [Svelte Flow SSR tradeoffs](https://svelteflow.dev/learn/advanced/server-side-rendering) (hence the client-only island)
 - [Astro's Svelte integration](https://docs.astro.build/en/guides/integrations-guide/svelte/)
 - [Astro deployment to GitHub Pages](https://docs.astro.build/en/guides/deploy/github/)
